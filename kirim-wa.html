@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kirim WA Pribadi</title>
+<meta name="claude:search" content="Alat klik-kirim WhatsApp dalam bahasa Indonesia. Tempel template pesan dan daftar nomor, lalu buka chat pribadi satu per satu dengan pesan yang sudah terisi. Tampilan formulir sederhana dengan daftar penerima dan tombol Kirim.">
+<style>
+:root{color-scheme:light dark;--bg:#f6f7f5;--card:#fff;--fg:#1c2420;--mute:#5d6a63;--line:#d5dbd7;--acc:#0b6b4f;--on:#fff;--bad:#a83226}
+@media(prefers-color-scheme:dark){:root{--bg:#141816;--card:#1e2421;--fg:#e8edea;--mute:#a0aca5;--line:#38423d;--acc:#5cc9a1;--on:#0d1a15;--bad:#f0968a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#141816;--card:#1e2421;--fg:#e8edea;--mute:#a0aca5;--line:#38423d;--acc:#5cc9a1;--on:#0d1a15;--bad:#f0968a}
+:root[data-theme=light]{color-scheme:light;--bg:#f6f7f5;--card:#fff;--fg:#1c2420;--mute:#5d6a63;--line:#d5dbd7;--acc:#0b6b4f;--on:#fff;--bad:#a83226}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:680px;margin:auto;padding:24px 16px 60px}
+h1{font-size:1.5rem;margin:0 0 4px}
+p{margin:4px 0 16px;color:var(--mute)}
+label{display:block;font-weight:600;margin:16px 0 6px}
+textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font:inherit;resize:vertical}
+button,.kirim{display:inline-block;padding:11px 18px;border:0;border-radius:8px;background:var(--acc);color:var(--on);font:inherit;font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap}
+.aksi{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+#hapus{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#status{margin:24px 0 8px;font-weight:600;color:var(--fg)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:8px}
+li div{min-width:0;overflow-wrap:anywhere}
+small{display:block;color:var(--mute);white-space:pre-wrap}
+.bad small{color:var(--bad)}
+.done .kirim{background:transparent;color:var(--mute);box-shadow:inset 0 0 0 1px var(--line)}
+</style>
+</head>
+<body>
+<main>
+<h1>Kirim WA Pribadi</h1>
+<p>Template, daftar nomor, dan penanda tersimpan di browser perangkat ini saja, sampai Anda menghapusnya.</p>
+<label for="tpl">Template pesan</label>
+<textarea id="tpl" rows="6" placeholder="Halo {nama}, saya ... admin grup ..."></textarea>
+<label for="list">Daftar penerima, satu per baris</label>
+<textarea id="list" rows="8" placeholder="Budi, 081234567890&#10;Sari, 081298765432"></textarea>
+<div class="aksi"><button id="buat" type="button">Buat daftar kirim</button><button id="hapus" type="button">Hapus data</button></div>
+<div id="status" role="status"></div>
+<ul id="hasil"></ul>
+</main>
+<script>
+function normal(raw){
+  const plus=/^\s*\+/.test(raw);
+  let d=raw.replace(/\D/g,'');
+  if(!plus){
+    if(d.startsWith('00'))d=d.slice(2);
+    else if(d.startsWith('0'))d='62'+d.slice(1);
+    else if(d.startsWith('8'))d='62'+d;
+  }
+  if(d.startsWith('620'))d='62'+d.slice(3);
+  return /^[1-9]\d{9,14}$/.test(d)?d:null;
+}
+function baca(text){
+  const seen=new Set();
+  return text.split(/\r?\n/).filter(s=>s.trim()).map(line=>{
+    line=line.trim().replace(/^[1-9]\d{0,3}(?:[.)]\s*(?=\D|0|\+|62|8)| +(?=08|\+|628))/,'');
+    const m=line.match(/\+?\d[\d \u00a0().-]{7,}\d/);
+    if(!m)return{line,err:'Nomor tidak ditemukan atau tidak valid'};
+    const no=normal(m[0]);
+    if(!no)return{line,err:'Nomor tidak valid'};
+    if(seen.has(no))return{line,err:'Nomor ganda, dilewati'};
+    seen.add(no);
+    const nama=(line.slice(0,m.index)+' '+line.slice(m.index+m[0].length)).replace(/[,;\t"]+/g,' ').replace(/\s+/g,' ').trim().replace(/^\d+[.)]?\s*/,'').replace(/^[-:\s]+|[-:\s]+$/g,'');
+    return{nama,no};
+  });
+}
+function isi(tpl,nama){
+  if(nama)return tpl.replace(/\{nama\}/gi,()=>nama);
+  return tpl.replace(/[ \t]*\{nama\}/gi,'');
+}
+if(typeof document!=='undefined'){
+  const $=id=>document.getElementById(id);
+  const KEY='kirim-wa';let buka=new Set(),tampil=false;
+  const state=()=>({tpl:$('tpl').value,list:$('list').value,buka:[...buka],tampil});
+  const simpan=()=>{try{localStorage.setItem(KEY,JSON.stringify(state()))}catch(e){}};
+  const buat=()=>{
+    const tpl=$('tpl').value.trim(),rows=baca($('list').value),ul=$('hasil');
+    ul.replaceChildren();
+    if(!tpl||!rows.length){$('status').textContent='Isi template dan daftar penerima dulu.';return}
+    const ok=rows.filter(r=>r.no).length,bad=rows.length-ok;let n=0;tampil=true;
+    const hitung=()=>{$('status').textContent=`Dibuka ${n} dari ${ok}`+(bad?`, ${bad} baris perlu dicek`:'')};
+    for(const r of rows){
+      const li=document.createElement('li'),div=document.createElement('div'),s=document.createElement('small');
+      div.textContent=r.err?r.line:(r.nama||'+'+r.no);
+      div.append(s);li.append(div);
+      if(r.err){li.className='bad';s.textContent=r.err}
+      else{
+        const pesan=isi(tpl,r.nama);
+        s.textContent='+'+r.no+'\n'+pesan;
+        const a=document.createElement('a');
+        a.className='kirim';a.textContent='Kirim';a.target='_blank';a.rel='noopener';
+        a.href='https://wa.me/'+r.no+'?text='+encodeURIComponent(pesan);
+        const tandai=()=>{li.classList.add('done');a.textContent='Buka lagi';n++};
+        if(buka.has(r.no))tandai();
+        a.onclick=()=>{if(!buka.has(r.no)){buka.add(r.no);tandai();hitung();simpan()}};
+        li.append(a);
+      }
+      ul.append(li);
+    }
+    hitung();
+  };
+  $('buat').onclick=()=>{buat();simpan()};
+  $('tpl').oninput=()=>{buka.clear();simpan()};
+  $('list').oninput=simpan;
+  $('hapus').onclick=()=>{
+    $('tpl').value=$('list').value='';buka.clear();tampil=false;
+    $('hasil').replaceChildren();$('status').textContent='Data dihapus.';
+    try{localStorage.removeItem(KEY)}catch(e){}
+  };
+  const mulai=d=>{
+    if(!d||typeof d.tpl!=='string')try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){d=null}
+    if(!d)return;
+    $('tpl').value=d.tpl||'';$('list').value=d.list||'';buka=new Set(d.buka||[]);
+    if(d.tampil)buat();
+  };
+  const hot=window.claude?.hot;
+  hot?.snapshot?.(state);
+  if(hot?.ready)hot.ready(mulai);else mulai(hot?.data);
+}
+</script>
+</body>
+</html>
