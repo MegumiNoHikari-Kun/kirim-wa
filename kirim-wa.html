@@ -12,7 +12,7 @@
 :root[data-theme=light]{color-scheme:light;--bg:#f6f7f5;--card:#fff;--fg:#1c2420;--mute:#5d6a63;--line:#d5dbd7;--acc:#0b6b4f;--on:#fff;--bad:#a83226}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
-main{max-width:680px;margin:auto;padding:24px 16px 60px}
+main{max-width:680px;margin:auto;padding:24px 16px 84px}
 h1{font-size:1.5rem;margin:0 0 4px}
 p{margin:4px 0 16px;color:var(--mute)}
 label{display:block;font-weight:600;margin:16px 0 6px}
@@ -34,6 +34,7 @@ li div{min-width:0;overflow-wrap:anywhere}
 small{display:block;color:var(--mute);white-space:pre-wrap}
 .bad small{color:var(--bad)}
 .done .kirim{background:transparent;color:var(--mute);box-shadow:inset 0 0 0 1px var(--line)}
+#hitung{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:7px 16px;border:1px solid var(--line);border-radius:99px;background:var(--card);box-shadow:0 3px 12px #0003;font-size:14px;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -55,6 +56,7 @@ small{display:block;color:var(--mute);white-space:pre-wrap}
 </section>
 <ul id="hasil"></ul>
 </main>
+<div id="hitung" aria-hidden="true" hidden></div>
 <script>
 function normal(raw){
   const plus=/^\s*\+/.test(raw);
@@ -97,14 +99,15 @@ if(typeof document!=='undefined'){
   const simpan=()=>{try{localStorage.setItem(KEY,JSON.stringify(state()))}catch(e){}};
   const buat=()=>{
     const tpl=$('tpl').value.trim(),rows=baca($('list').value),ul=$('hasil');
-    ul.replaceChildren();$('grup').hidden=true;
+    ul.replaceChildren();$('grup').hidden=$('hitung').hidden=true;
     if(!tpl||!rows.length){$('status').textContent='Isi template dan daftar penerima dulu.';return}
     const ok=rows.filter(r=>r.no).length,bad=rows.length-ok,grup=mode()==='grup';let n=0;tampil=true;
     if(grup&&ok){
       const t=teksGrup(tpl,rows);
       $('teks').value=t;$('bukaWa').href='https://wa.me/?text='+encodeURIComponent(t);$('grup').hidden=false;
     }
-    const hitung=()=>{$('status').textContent=(grup?`${ok} nomor siap ditag`:`Dibuka ${n} dari ${ok}`)+(bad?`, ${bad} baris perlu dicek`:'')};
+    const hitung=()=>{$('status').textContent=(grup?`${ok} nomor siap ditag`:`Dibuka ${n} dari ${ok}`)+(bad?`, ${bad} baris perlu dicek`:'');
+      $('hitung').hidden=grup||!ok;$('hitung').innerHTML=`<b>${n}/${ok}</b> ✅ · ${ok-n} belum`};
     for(const r of rows){
       if(grup&&!r.err)continue;
       const li=document.createElement('li'),div=document.createElement('div'),s=document.createElement('small');
@@ -139,7 +142,7 @@ if(typeof document!=='undefined'){
   };
   $('hapus').onclick=()=>{
     $('tpl').value=$('list').value='';buka.clear();tampil=false;
-    $('hasil').replaceChildren();$('teks').value='';$('bukaWa').removeAttribute('href');$('grup').hidden=true;$('status').textContent='Data dihapus.';
+    $('hasil').replaceChildren();$('teks').value='';$('bukaWa').removeAttribute('href');$('grup').hidden=$('hitung').hidden=true;$('status').textContent='Data dihapus.';
     try{localStorage.removeItem(KEY)}catch(e){}
   };
   const mulai=d=>{
