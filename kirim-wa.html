@@ -19,7 +19,10 @@ label{display:block;font-weight:600;margin:16px 0 6px}
 textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);font:inherit;resize:vertical}
 button,.kirim{display:inline-block;padding:11px 18px;border:0;border-radius:8px;background:var(--acc);color:var(--on);font:inherit;font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap}
 .aksi{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-#hapus{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+#hapus,.kecil{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+.kepala{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:16px 0 6px}
+.kepala label{margin:0}
+.kecil{padding:9px 12px;font-size:14px}
 .mode{display:flex;gap:8px;margin:16px 0;padding:0;border:0}
 .mode label{flex:1;margin:0;padding:11px;text-align:center;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer}
 .mode input{position:absolute;opacity:0}
@@ -42,9 +45,9 @@ small{display:block;color:var(--mute);white-space:pre-wrap}
 <h1>Kirim WA Japri dan Grup</h1>
 <p>Template, daftar nomor, dan penanda tersimpan di browser perangkat ini saja, sampai Anda menghapusnya.</p>
 <fieldset class="mode" aria-label="Tujuan kirim"><label><input type="radio" name="mode" value="japri" checked>Japri</label><label><input type="radio" name="mode" value="grup">Grup (tag)</label></fieldset>
-<label for="tpl">Template pesan</label>
-<textarea id="tpl" rows="6" placeholder="Halo {nama}, saya ... admin grup ..."></textarea>
-<label for="list">Daftar penerima, satu per baris</label>
+<div class="kepala"><label for="tpl">Template pesan</label><button id="bawaan" class="kecil" type="button">Pakai template bawaan</button></div>
+<textarea id="tpl" rows="9" placeholder="Halo {nama}, saya ... admin grup ..."></textarea>
+<div class="kepala"><label for="list">Daftar penerima, satu per baris</label><button id="clear" class="kecil" type="button">Clear penerima</button></div>
 <textarea id="list" rows="8" placeholder="Budi, 081234567890&#10;Sari, 081298765432"></textarea>
 <div class="aksi"><button id="buat" type="button">Buat daftar kirim</button><button id="hapus" type="button">Hapus data</button></div>
 <div id="status" role="status"></div>
@@ -92,6 +95,12 @@ function teksGrup(tpl,rows){
 }
 if(typeof document!=='undefined'){
   const $=id=>document.getElementById(id);
+  const BAWAAN=`Assalamualaikum akhi {nama}, semoga dalam keadaan baik dan sehat selalu. Aamiin
+
+Ana mau mengingatkan untuk *jangan lupa mengerjakan Evaluasi HSI ya.*
+Evaluasi ditutup jam 14.00
+
+Note : _abaikan jika sudah mengerjakan_`;
   const KEY='kirim-wa';let buka=new Set(),tampil=false;
   const mode=()=>document.querySelector('[name=mode]:checked').value;
   const setMode=m=>{document.querySelector(`[name=mode][value=${m==='grup'?'grup':'japri'}]`).checked=true;$('buat').textContent=m==='grup'?'Buat teks grup':'Buat daftar kirim'};
@@ -132,6 +141,26 @@ if(typeof document!=='undefined'){
   $('buat').onclick=()=>{buat();simpan()};
   $('tpl').oninput=()=>{buka.clear();simpan()};
   $('list').oninput=simpan;
+  const bersih=()=>{
+    buka.clear();tampil=false;
+    $('hasil').replaceChildren();$('teks').value='';$('bukaWa').removeAttribute('href');$('grup').hidden=$('hitung').hidden=true;
+  };
+  // Tombol yang menghapus isian perlu diketuk dua kali
+  const yakin=(id,perlu,aksi)=>{
+    const b=$(id),asli=b.textContent;let t=0;
+    const batal=()=>{clearTimeout(t);t=0;b.textContent=asli};
+    b.onclick=()=>{
+      if(perlu()&&!t){b.textContent='Yakin? Ketuk lagi';t=setTimeout(batal,4000);return}
+      batal();aksi();
+    };
+  };
+  yakin('clear',()=>$('list').value.trim(),()=>{
+    $('list').value='';bersih();$('status').textContent='Daftar penerima dikosongkan.';simpan();
+  });
+  yakin('bawaan',()=>$('tpl').value.trim()&&$('tpl').value!==BAWAAN,()=>{
+    if($('tpl').value===BAWAAN)return;
+    $('tpl').value=BAWAAN;buka.clear();if(tampil)buat();simpan();
+  });
   document.querySelectorAll('[name=mode]').forEach(x=>x.onchange=()=>{setMode(mode());if(tampil)buat();simpan()});
   $('salin').onclick=async()=>{
     const t=$('teks');let ok=true;
@@ -141,15 +170,14 @@ if(typeof document!=='undefined'){
     setTimeout(()=>{$('salin').textContent='Salin teks'},2000);
   };
   $('hapus').onclick=()=>{
-    $('tpl').value=$('list').value='';buka.clear();tampil=false;
-    $('hasil').replaceChildren();$('teks').value='';$('bukaWa').removeAttribute('href');$('grup').hidden=$('hitung').hidden=true;$('status').textContent='Data dihapus.';
+    $('tpl').value=BAWAAN;$('list').value='';bersih();$('status').textContent='Data dihapus. Template kembali ke bawaan.';
     try{localStorage.removeItem(KEY)}catch(e){}
   };
   const mulai=d=>{
     if(!d||typeof d.tpl!=='string')try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){d=null}
-    if(!d)return;
+    if(!d){$('tpl').value=BAWAAN;return}
     setMode(d.mode);
-    $('tpl').value=d.tpl||'';$('list').value=d.list||'';buka=new Set(d.buka||[]);
+    $('tpl').value=d.tpl||BAWAAN;$('list').value=d.list||'';buka=new Set(d.buka||[]);
     if(d.tampil)buat();
   };
   const hot=window.claude?.hot;
